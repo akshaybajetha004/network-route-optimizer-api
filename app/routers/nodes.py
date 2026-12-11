@@ -28,3 +28,13 @@ def create_node(payload: NodeCreate | None = None, db: Session = Depends(get_db)
 @router.get("", response_model=list[NodeResponseModel])
 def list_nodes(db: Session = Depends(get_db)):
     return db.query(Node).order_by(Node.id).all()
+
+
+@router.delete("/{node_id}", status_code=200)
+def delete_node(node_id: int, db: Session = Depends(get_db)):
+    node = db.get(Node, node_id)
+    if node is None:
+        raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
+    db.delete(node)
+    db.commit()
+    return {"message": f"Node {node_id} deleted"}
