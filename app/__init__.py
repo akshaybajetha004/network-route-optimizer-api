@@ -1,14 +1,27 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
+
+from app import models
+from app.database import Base, engine
+from app.routers import nodes
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    yield
+
 
 application = FastAPI(
     title="Network Route Optimizer API",
-    description="Manage a network graph (nodes and links) and compute optimal routes.",
-    version="0.1.0",
+    description="Manage a network graph (nodes and edges) and compute optimal routes",
+    lifespan=lifespan,
 )
 
 
 def get_application() -> FastAPI:
-    # Middleware and routers get registered here as we add them.
+    application.include_router(nodes.router)
     return application
 
 
