@@ -4,7 +4,7 @@ from fastapi import FastAPI
 
 from app import models
 from app.database import Base, engine
-from app.routers import nodes
+from app.routers import edges, nodes
 
 
 @asynccontextmanager
@@ -22,6 +22,7 @@ application = FastAPI(
 
 def get_application() -> FastAPI:
     application.include_router(nodes.router)
+    application.include_router(edges.router)
     return application
 
 

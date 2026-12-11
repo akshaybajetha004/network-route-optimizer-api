@@ -11,3 +11,17 @@ class NodeResponseModel(BaseModel):
 
     id: int
     name: str
+
+
+class EdgeCreate(BaseModel):
+    # optional on purpose as a missing fields are reported as 400 by the endpoint, not 422 status_code
+    source: str | None = None
+    destination: str | None = None
+    latency: float | None = None
+
+
+class EdgeResponseModel(BaseModel):
+    id: int
+    source: str
+    destination: str
+    latency: float
