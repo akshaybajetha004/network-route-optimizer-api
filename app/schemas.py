@@ -36,3 +36,12 @@ class RouteRequest(BaseModel):
 class RouteResponseModel(BaseModel):
     total_latency: float
     path: list[str]
+
+
+class HistoryResponseModel(BaseModel):
+    id: int
+    source: str
+    destination: str
+    total_latency: float
+    path: list[str]
+    created_at: str

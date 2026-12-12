@@ -1,8 +1,11 @@
+import json
+from datetime import datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import Edge, Node
-from app.schemas import RouteRequest, RouteResponseModel
+from app.models import Edge, Node, RouteQuery
+from app.schemas import HistoryResponseModel, RouteRequest, RouteResponseModel
 from app.services.routing import find_shortest_path
 
 router = APIRouter(prefix="/routes", tags=["routes"])
@@ -49,4 +52,74 @@ def get_shortest_route(payload: RouteRequest | None = None, db: Session = Depend
         raise HTTPException(status_code=404, detail=f"No path exists between {source} and {destination}")
 
     total_latency, path = result
-    return RouteResponseModel(total_latency=round(total_latency, 2), path=path)
+    total_latency = round(total_latency, 2)
+
+    history = RouteQuery(
+        source=source,
+        destination=destination,
+        total_latency=total_latency,
+        path=json.dumps(path),
+    )
+    db.add(history)
+    db.commit()
+
+    return RouteResponseModel(total_latency=total_latency, path=path)
+
+
+def parse_date(value, field_name):
+    try:
+        if len(value) != 10:
+            raise ValueError
+        return datetime.strptime(value, "%Y-%m-%d")
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid {field_name}, use YYYY-MM-DD")
+
+
+@router.get("/history", response_model=list[HistoryResponseModel])
+def get_history(
+    source: str | None = None,
+    destination: str | None = None,
+    limit: int = 50,
+    date_from: str | None = None,
+    date_to: str | None = None,
+    db: Session = Depends(get_db),
+):
+    if limit <= 0:
+        raise HTTPException(status_code=400, detail="limit must be greater than 0")
+    if limit > 100:
+        raise HTTPException(status_code=400, detail="limit must be 100 or less")
+
+    query = db.query(RouteQuery)
+
+    if source:
+        query = query.filter(RouteQuery.source == source.strip())
+    if destination:
+        query = query.filter(RouteQuery.destination == destination.strip())
+
+    start = None
+    end = None
+    if date_from:
+        start = parse_date(date_from, "date_from")
+        query = query.filter(RouteQuery.created_at >= start)
+    if date_to:
+        end = parse_date(date_to, "date_to")
+        # date_to includes the whole day, so go till the start of next day
+        query = query.filter(RouteQuery.created_at < end + timedelta(days=1))
+    if start and end and start > end:
+        raise HTTPException(status_code=400, detail="date_from must not be after date_to")
+
+    rows = query.order_by(RouteQuery.id.desc()).limit(limit).all()
+
+    history = []
+    for row in rows:
+        history.append(
+            HistoryResponseModel(
+                id=row.id,
+                source=row.source,
+                destination=row.destination,
+                total_latency=row.total_latency,
+                path=json.loads(row.path),
+                created_at=row.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            )
+        )
+    return history

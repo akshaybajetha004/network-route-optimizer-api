@@ -25,3 +25,14 @@ class Edge(Base):
     destination_id: Mapped[int] = mapped_column(ForeignKey("nodes.id"), nullable=False)
     latency: Mapped[float] = mapped_column(Float, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
+
+
+class RouteQuery(Base):
+    __tablename__ = "route_queries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String, nullable=False)
+    destination: Mapped[str] = mapped_column(String, nullable=False)
+    total_latency: Mapped[float] = mapped_column(Float, nullable=False)
+    path: Mapped[str] = mapped_column(String, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), nullable=False)
