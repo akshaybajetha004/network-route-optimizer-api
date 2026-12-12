@@ -1,7 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
-
 from app.database import get_db
 from app.models import Edge, Node
 from app.schemas import EdgeCreate, EdgeResponseModel

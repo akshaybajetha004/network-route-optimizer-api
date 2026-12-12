@@ -25,3 +25,14 @@ class EdgeResponseModel(BaseModel):
     source: str
     destination: str
     latency: float
+
+
+class RouteRequest(BaseModel):
+    # optional on purpose as missing fields are reported as 400 by the endpoint, not 422
+    source: str | None = None
+    destination: str | None = None
+
+
+class RouteResponseModel(BaseModel):
+    total_latency: float
+    path: list[str]
