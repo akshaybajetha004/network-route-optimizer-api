@@ -1,5 +1,12 @@
 # network-route-optimizer-api
 
+## Tech stack
+
+- Python 3.12
+- FastAPI
+- Uvicorn
+- SQLite
+
 ## Log folder setup (do this once before starting the server)
 
 Logs are written to `/var/log/network-route-optimizer`. The folder has to exist and be owned by your user, otherwise the server will not start (PermissionError).
