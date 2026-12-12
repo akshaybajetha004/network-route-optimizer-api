@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import Node
+from app.models import Edge, Node
 from app.schemas import NodeCreate, NodeResponseModel
 
 router = APIRouter(prefix="/nodes", tags=["nodes"])
@@ -34,6 +35,11 @@ def delete_node(node_id: int, db: Session = Depends(get_db)):
     node = db.get(Node, node_id)
     if node is None:
         raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
+
+    edges = db.query(Edge).filter(or_(Edge.source_id == node_id, Edge.destination_id == node_id)).count()
+    if edges:
+        raise HTTPException(status_code=400, detail=f"Node {node_id} has {edges} edge(s), delete them first")
+
     db.delete(node)
     db.commit()
     return {"message": f"Node {node_id} deleted"}
