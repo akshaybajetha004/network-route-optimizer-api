@@ -4,6 +4,8 @@ from fastapi import FastAPI
 
 from app import models
 from app.database import Base, engine
+from app.logger import logger
+from app.middleware import RouterLoggingMiddleware
 from app.routers import edges, nodes, routes
 
 
@@ -21,6 +23,7 @@ application = FastAPI(
 
 
 def get_application() -> FastAPI:
+    application.add_middleware(RouterLoggingMiddleware, logger=logger)
     application.include_router(nodes.router)
     application.include_router(edges.router)
     application.include_router(routes.router)

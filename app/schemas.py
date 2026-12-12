@@ -13,6 +13,15 @@ class NodeResponseModel(BaseModel):
     name: str
 
 
+class NodePageResponseModel(BaseModel):
+    nodes: list[NodeResponseModel]
+    page: int
+    page_size: int
+    count: int
+    next: str | None = None
+    previous: str | None = None
+
+
 class EdgeCreate(BaseModel):
     # optional on purpose as a missing fields are reported as 400 by the endpoint, not 422 status_code
     source: str | None = None
@@ -25,6 +34,15 @@ class EdgeResponseModel(BaseModel):
     source: str
     destination: str
     latency: float
+
+
+class EdgePageResponseModel(BaseModel):
+    edges: list[EdgeResponseModel]
+    page: int
+    page_size: int
+    count: int
+    next: str | None = None
+    previous: str | None = None
 
 
 class RouteRequest(BaseModel):

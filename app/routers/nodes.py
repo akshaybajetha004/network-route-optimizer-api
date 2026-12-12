@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Edge, Node
-from app.schemas import NodeCreate, NodeResponseModel
+from app.schemas import NodeCreate, NodePageResponseModel, NodeResponseModel
 
 router = APIRouter(prefix="/nodes", tags=["nodes"])
 
@@ -25,9 +25,39 @@ def create_node(payload: NodeCreate | None = None, db: Session = Depends(get_db)
     return node
 
 
-@router.get("", response_model=list[NodeResponseModel])
-def list_nodes(db: Session = Depends(get_db)):
-    return db.query(Node).order_by(Node.id).all()
+@router.get("", response_model=NodePageResponseModel)
+def list_nodes(page: int = 1, page_size: int = 50, db: Session = Depends(get_db)):
+    if page < 1:
+        raise HTTPException(status_code=400, detail="page must be 1 or greater")
+    if page_size < 1:
+        raise HTTPException(status_code=400, detail="page_size must be greater than 0")
+    if page_size > 100:
+        raise HTTPException(status_code=400, detail="page_size must be 100 or less")
+
+    offset = (page - 1) * page_size
+    nodes = db.query(Node).order_by(Node.id).offset(offset).limit(page_size + 1).all()
+
+    next_url = None
+    if len(nodes) > page_size:
+        next_url = f"/nodes?page={page + 1}&page_size={page_size}"
+        nodes = nodes[:page_size]
+
+    previous_url = None
+    if page > 1 and len(nodes) > 0:
+        previous_url = f"/nodes?page={page - 1}&page_size={page_size}"
+
+    items = []
+    for node in nodes:
+        items.append({"id": node.id, "name": node.name})
+
+    return {
+        "nodes": items,
+        "page": page,
+        "page_size": page_size,
+        "count": len(items),
+        "next": next_url,
+        "previous": previous_url,
+    }
 
 
 @router.delete("/{node_id}", status_code=200)

@@ -3,7 +3,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 from app.database import get_db
 from app.models import Edge, Node
-from app.schemas import EdgeCreate, EdgeResponseModel
+from app.schemas import EdgeCreate, EdgePageResponseModel, EdgeResponseModel
 
 router = APIRouter(prefix="/edges", tags=["edges"])
 
@@ -48,18 +48,47 @@ def create_edge(payload: EdgeCreate | None = None, db: Session = Depends(get_db)
     )
 
 
-@router.get("", response_model=list[EdgeResponseModel])
-def list_edges(db: Session = Depends(get_db)):
+@router.get("", response_model=EdgePageResponseModel)
+def list_edges(page: int = 1, page_size: int = 50, db: Session = Depends(get_db)):
+    if page < 1:
+        raise HTTPException(status_code=400, detail="page must be 1 or greater")
+    if page_size < 1:
+        raise HTTPException(status_code=400, detail="page_size must be greater than 0")
+    if page_size > 100:
+        raise HTTPException(status_code=400, detail="page_size must be 100 or less")
+
+    offset = (page - 1) * page_size
     source = aliased(Node)
     destination = aliased(Node)
     rows = (
         db.query(Edge, source.name, destination.name).join(source, Edge.source_id == source.id)
-        .join(destination, Edge.destination_id == destination.id).order_by(Edge.id).all()
+        .join(destination, Edge.destination_id == destination.id).order_by(Edge.id)
+        .offset(offset).limit(page_size + 1).all()
     )
-    return [
-        EdgeResponseModel(id=edge.id, source=source_name, destination=destination_name, latency=edge.latency)
-        for edge, source_name, destination_name in rows
-    ]
+
+    next_url = None
+    if len(rows) > page_size:
+        next_url = f"/edges?page={page + 1}&page_size={page_size}"
+        rows = rows[:page_size]
+
+    previous_url = None
+    if page > 1 and len(rows) > 0:
+        previous_url = f"/edges?page={page - 1}&page_size={page_size}"
+
+    edges = []
+    for edge, source_name, destination_name in rows:
+        edges.append(
+            {"id": edge.id, "source": source_name, "destination": destination_name, "latency": edge.latency}
+        )
+
+    return {
+        "edges": edges,
+        "page": page,
+        "page_size": page_size,
+        "count": len(edges),
+        "next": next_url,
+        "previous": previous_url,
+    }
 
 
 @router.delete("/{edge_id}", status_code=200)
